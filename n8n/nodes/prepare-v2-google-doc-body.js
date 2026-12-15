@@ -175,18 +175,21 @@ if (showType === "mansion" || showType === "island") {
     mansion: {
       title: "MANSION OF MONEY TV", site: "www.mansionofmoneytv.com", assets: "mansion",
       // Green design (Boris's doc of 2026-11-20, replacing the gold one). Montenegrin Gothic One ships one
-      // weight and the doc uses it unbolded. The media pack tiles, the co-production chart and the linked
-      // media kit are unchanged in that doc, so they stay as they were.
+      // weight and the doc uses it unbolded.
+      // 2026-12-15 (Boris's updated docs): new content graphic, 10 new media pack tiles and a new linked media
+      // pack. Wording, fonts, colours, header, banner and the co-production chart are unchanged in the docs.
       headFont: "Montenegrin Gothic One", bodyFont: "Open Sans", headColor: rgb("18A00A"), subColor: rgb("000000"),
       subFont: "Montenegrin Gothic One", subSize: 13, subBold: false, titleSize: 30, subtitleColor: rgb("0A0A0A"), subtitleSize: 15,
       headWeight: 400, headBold: false, nextStepColor: rgb("18A00A"), footerBold: false, footerColor: rgb("0A0A0A"),
       footerText: "www.MansionOfMoneyTV.com", footerSize: 11, nextStepHeading: "NEXT STEP",
-      // The larger title and CONGRATULATIONS! take about 10pt more of page 1 than the gold design did; the gap above
-      // CONGRATULATIONS! gives it back (and is closer to the doc), so a long Cast Name that wraps still fits on page 1.
-      congratsSpaceAbove: 6,
+      // Page 1 spacing. The 2026-12-15 doc dropped the blank line above the title, so the whole block down to the
+      // first paragraph sits 17pt higher than in the November doc; these values put the title, subtitle, Cast Name,
+      // CONGRATULATIONS! and the first paragraph at the doc's positions (160.7 / 205.5 / 247.0 / 305.2 / 344.1pt).
+      // It only frees room on page 1, so a long Cast Name that wraps still fits.
+      titleSpaceAbove: 0, titleSpaceBelow: 0, subtitleSpaceBelow: 18, dividerSpaceBelow: 4, congratsSpaceAbove: 0, congratsSpaceBelow: 6,
       headSizes: { "CONGRATULATIONS!": 22, "YOUR COMPETITIVE PROFILE": 22, "DONE-FOR-YOU CONTENT PRODUCTION": 22, "MEDIA & CONTENT OPPORTUNITIES": 21, "MEDIA PACK": 22, "OUR UNIQUE CO-PRODUCTION MODEL": 22, "NEXT STEP": 22 },
-      images: { fame: [1558, 1062], mediaPack: [2105, 2092], coprod: [1500, 1261] },
-      files: { header: "header-green.jpg", banner: "deadline-banner-green.png", fame: "content-production-green.png" },
+      images: { fame: [1506, 1024], mediaPack: [2105, 2092], coprod: [1500, 1261] },
+      files: { header: "header-green.jpg", banner: "deadline-banner-green.png", fame: "content-production-2026-12.png", mediaPack: "media-pack-2026-12.jpg", mediaKit: "media-kit-2026-12.jpg" },
       mediaKitLink: "View the Mansion of Money Media Pack",
       // In the doc only the show's name is green and underlined; "View the" in front of it is dark grey.
       linkColor: rgb("18A00A"), linkLead: "View the ", linkLeadColor: rgb("434343"),
@@ -199,10 +202,13 @@ if (showType === "mansion" || showType === "island") {
       subFont: "Fjalla One", subSize: 16, subBold: false, titleSize: 32, subtitleColor: rgb("068EB0"), subtitleSize: 14,
       // Fjalla One ships one weight; bold is synthesised, exactly as in Boris's doc.
       headWeight: 400, headBold: true, nextStepColor: rgb("068EB0"), footerBold: true, footerColor: rgb("068EB0"),
-      footerText: "www.entrepreneursislandtv.com", footerSize: 10, nextStepHeading: "NEXT STEP ➡️", congratsSpaceAbove: 16,
+      footerText: "www.entrepreneursislandtv.com", footerSize: 10, nextStepHeading: "NEXT STEP ➡️",
+      // Page 1 spacing, unchanged (the Island doc's layout did not change on 2026-12-15, only its pictures).
+      titleSpaceAbove: 6, titleSpaceBelow: 2, subtitleSpaceBelow: 16, dividerSpaceBelow: 8, congratsSpaceAbove: 16, congratsSpaceBelow: 8,
       headSizes: { "CONGRATULATIONS!": 21, "YOUR COMPETITIVE PROFILE": 24, "DONE-FOR-YOU CONTENT PRODUCTION": 24, "MEDIA & CONTENT OPPORTUNITIES": 24, "MEDIA PACK": 25, "OUR UNIQUE CO-PRODUCTION MODEL": 24, "NEXT STEP ➡️": 20 },
-      images: { fame: [1400, 920], mediaPack: [2105, 2092], coprod: [1500, 1261] },
-      files: { header: "header.jpg", banner: "deadline-banner.png", fame: "content-production.jpg" },
+      // 2026-12-15 (Boris's updated docs): new content graphic, 9 new media pack tiles and a new linked media pack.
+      images: { fame: [1562, 1024], mediaPack: [2105, 2092], coprod: [1500, 1261] },
+      files: { header: "header.jpg", banner: "deadline-banner.png", fame: "content-production-2026-12.jpg", mediaPack: "media-pack-2026-12.jpg", mediaKit: "media-kit-2026-12.jpg" },
       mediaKitLink: "View the Entrepreneurs Island Media Pack",
       linkColor: rgb("068EB0"),
       deadlineFill: rgb("015FBC"), deadlineBorder: rgb("F1C232"),
@@ -218,7 +224,7 @@ if (showType === "mansion" || showType === "island") {
   };
   const IMAGES = {
     fame: imageSpec("fame", brand.files.fame, 580),
-    mediaPack: imageSpec("mediaPack", "media-pack.jpg", 530), // 14-tile grid, 3 x 180pt tiles in the design
+    mediaPack: imageSpec("mediaPack", brand.files.mediaPack, 530), // 14-tile grid, 3 x 180pt tiles in the design
     coprod: imageSpec("coprod", "co-production-model.png", 570), // design runs it edge to edge; 570 leaves about 16pt under it on its page for both brands (was 550 while the page-break character still held a full line there)
   };
   // The Island doc has an arrow after NEXT STEP, the Mansion doc does not. The letter text carries the arrow
@@ -369,13 +375,13 @@ if (showType === "mansion" || showType === "island") {
   const bContentEnd = bContentStart + bodyContent.length;
 
   styleHead(bt1Start, bt1Start + brandedLine1.length, brand.titleSize, brand.headColor);
-  stylePara(bt1Start, bt1End, { alignment: "CENTER", spaceAbove: pt(6), spaceBelow: pt(2), ...BRAND_INDENT }, "alignment,spaceAbove,spaceBelow,indentStart,indentFirstLine,indentEnd");
+  stylePara(bt1Start, bt1End, { alignment: "CENTER", spaceAbove: pt(brand.titleSpaceAbove), spaceBelow: pt(brand.titleSpaceBelow), ...BRAND_INDENT }, "alignment,spaceAbove,spaceBelow,indentStart,indentFirstLine,indentEnd");
   styleFont(bt2Start, bt2Start + brandedLine2.length, brand.bodyFont, brand.subtitleSize, 700, { underline: true, foregroundColor: brand.subtitleColor });
-  stylePara(bt2Start, bt2End, { alignment: "CENTER", spaceAbove: pt(0), spaceBelow: pt(16), ...BRAND_INDENT }, "alignment,spaceAbove,spaceBelow,indentStart,indentFirstLine,indentEnd");
+  stylePara(bt2Start, bt2End, { alignment: "CENTER", spaceAbove: pt(0), spaceBelow: pt(brand.subtitleSpaceBelow), ...BRAND_INDENT }, "alignment,spaceAbove,spaceBelow,indentStart,indentFirstLine,indentEnd");
   styleFont(bt3Start, bt3Start + brandedLine3.length, brand.bodyFont, 14, 400);
   styleFont(bt3Start, bt3Start + "Cast Name:".length, brand.bodyFont, 14, 700);
   stylePara(bt3Start, bt3End, { alignment: "START", spaceAbove: pt(0), spaceBelow: pt(14), ...BRAND_INDENT }, "alignment,spaceAbove,spaceBelow,indentStart,indentFirstLine,indentEnd");
-  stylePara(brandedDividerStart, brandedDividerEnd, { ...BRAND_INDENT, spaceAbove: pt(0), spaceBelow: pt(8), borderBottom: { color: rgb("1A1A1A"), width: pt(1), padding: pt(0), dashStyle: "SOLID" } }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow,borderBottom");
+  stylePara(brandedDividerStart, brandedDividerEnd, { ...BRAND_INDENT, spaceAbove: pt(0), spaceBelow: pt(brand.dividerSpaceBelow), borderBottom: { color: rgb("1A1A1A"), width: pt(1), padding: pt(0), dashStyle: "SOLID" } }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow,borderBottom");
   styleText(brandedDividerStart, brandedDividerEnd, { fontSize: pt(1) }, "fontSize");
 
   if (bContentEnd > bContentStart) {
@@ -417,7 +423,7 @@ if (showType === "mansion" || showType === "island") {
       const centred = CENTERED.has(bLine);
       styleHead(cursor, cursor + bLen, brand.headSizes[bLine] || 22, bLine === NEXT_STEP ? brand.nextStepColor : brand.headColor);
       // A page-break heading starts on the previous page (the break is its first character), so its space above would be spent there.
-      stylePara(cursor, bParaEnd, { alignment: centred ? "CENTER" : "START", ...BRAND_INDENT, spaceAbove: pt(centred || PAGE_BREAK_BEFORE.has(bLine) ? 0 : bLine === "CONGRATULATIONS!" ? brand.congratsSpaceAbove : 35), spaceBelow: pt(8), keepWithNext: true }, "alignment,indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow,keepWithNext");
+      stylePara(cursor, bParaEnd, { alignment: centred ? "CENTER" : "START", ...BRAND_INDENT, spaceAbove: pt(centred || PAGE_BREAK_BEFORE.has(bLine) ? 0 : bLine === "CONGRATULATIONS!" ? brand.congratsSpaceAbove : 35), spaceBelow: pt(bLine === "CONGRATULATIONS!" ? brand.congratsSpaceBelow : 8), keepWithNext: true }, "alignment,indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow,keepWithNext");
       if (PAGE_BREAK_BEFORE.has(bLine)) brandedInserts.push({ index: cursor, kind: "pageBreak" });
     } else if (SUB.has(bLine)) {
       styleFont(cursor, cursor + bLen, brand.subFont, brand.subSize, brand.subBold ? 700 : 400, { foregroundColor: brand.subColor });
@@ -429,10 +435,11 @@ if (showType === "mansion" || showType === "island") {
     } else if (/^•/.test(bLine)) {
       stylePara(cursor, bParaEnd, { ...BRAND_BULLET, spaceAbove: pt(0), spaceBelow: pt(3) }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow");
     } else if (bLine.endsWith(brand.mediaKitLink)) {
-      // "🔗 View the <Show> Media Pack": the link text opens the show's media kit hosted next to the other assets.
+      // "🔗 View the <Show> Media Pack": the link text opens the show's media kit hosted next to the other assets
+      // (a picture made from the designer's one-page media pack, so it opens fast and nothing depends on Dropbox).
       const linkStart = cursor + bLine.indexOf(brand.mediaKitLink);
       styleFont(cursor, cursor + bLen, brand.bodyFont, 13, 400);
-      styleText(linkStart, cursor + bLen, { link: { url: `${assetBase}/media-kit.jpg` }, underline: true, bold: true, foregroundColor: brand.linkColor }, "link,underline,bold,foregroundColor");
+      styleText(linkStart, cursor + bLen, { link: { url: `${assetBase}/${brand.files.mediaKit}` }, underline: true, bold: true, foregroundColor: brand.linkColor }, "link,underline,bold,foregroundColor");
       if (brand.linkLead && brand.mediaKitLink.startsWith(brand.linkLead)) styleText(linkStart, linkStart + brand.linkLead.length, { underline: false, foregroundColor: brand.linkLeadColor }, "underline,foregroundColor");
       stylePara(cursor, bParaEnd, { ...BRAND_INDENT, spaceAbove: pt(6), spaceBelow: pt(6) }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow");
     } else if (/^Before your second call/.test(bLine) || /^(It has the potential to become:|These may include:|During your next call we will discuss:)$/.test(bLine)) {

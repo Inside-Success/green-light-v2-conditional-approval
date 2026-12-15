@@ -1,5 +1,53 @@
 # V2 Workflow Changelog
 
+## 2026-12-15 - Mansion of Money and Entrepreneurs Island letters: December 2026 picture update
+
+Source: Boris Edrovski in Slack (2026-12-15, green light channel), updated design docs for the two shows: Island `12TgstBKhHdjPEPZ3i2dhwaoTMfI_AERYTZhiXGVpTGA`, Mansion `1w7HSMsVKYPPI2sTtHFsF0ikeONnAWrx6dIbHvZ8JNeg` (both last edited 2026-12-15 14:01 UTC). Boris confirmed in the thread that the update is for Island and Mansion only. Syed's instruction: copy the docs exactly, change nothing else, leave letters that were already sent alone.
+
+What Boris actually changed was found by comparing each doc with its previous version (the November Mansion doc `1zvWJK7J7S0LieS1YNp7bXne2JLWYBRAAyogM28uv_5k` and the Island design PDF attached in Slack on 2026-11-13), not with the generator. Wording, fonts, colours, sizes, header, deadline banner, deadline box and co-production chart are identical to before. Four things changed:
+
+1. The content production graphic on page 4, both shows (new artwork).
+2. The media pack tiles on page 6: 9 of the 14 Island tiles and 10 of the 14 Mansion tiles are new artwork. "Billboard Feature" is now "New York Times Square Billboard Feature".
+3. The "View the ... Media Pack" link on the last page now points to a new one-page media pack (a Dropbox PDF: Island 12 MB, Mansion 26 MB).
+4. Mansion only: the page-1 block sits higher (a blank line above the title was removed in the doc).
+
+One node changed, `Prepare V2 Google Doc Body` (`n8n/nodes/prepare-v2-google-doc-body.js` and its copy `n8n/v2-designed-doc-formatter.js`), Mansion and Island settings only. It is still the only place that holds the look of a letter, so the editors' dashboard and the rep page in Magic Mike both get the update from this one change; neither dashboard was touched (checked: neither holds a picture name or link).
+
+New pictures, all under new file names in `public/workflow-assets/<show>/` so the old files stay hosted for a rollback and Google cannot serve a cached old picture (commit `12f80bb`, live on Vercel and byte-identical to the repo before the node was switched):
+
+| File | What it is | How it was made |
+| --- | --- | --- |
+| `mansion/content-production-2026-12.png` (1506x1024) | page 4 graphic | The doc's image, with the same crop the doc applies (the doc shows it clipped by 15px each side at 796px wide; 29px each side at full size), flattened on white. |
+| `island/content-production-2026-12.jpg` (1562x1024) | page 4 graphic | The doc's image, uncropped as in the doc. |
+| `<show>/media-pack-2026-12.jpg` (2105x2092) | the 14 tiles as one picture | The doc's 14 tile images in the doc's page order, each with the doc's own crop (about 0.6% off the top and bottom), flattened on white (the new tiles have transparent edges), placed on the same grid as today's picture: 683x396 cells, 28px gaps, last row of two centred. |
+| `<show>/media-kit-2026-12.jpg` (2400x3300) | what the media pack link opens | Boris's one-page Dropbox PDF rendered as a picture. |
+
+Decisions and why:
+
+- The media pack link opens a hosted picture, not the Dropbox PDF. That is how the link works today (it opens `media-kit.jpg` in the browser at once); a 26 MB PDF on Dropbox is slow to open on a phone and depends on a personal Dropbox link staying alive. Syed asked Boris in the thread whether converting the PDF to a compressed picture is fine and Boris answered yes. The picture is the PDF page at 2400x3300, JPEG quality 92 (about 1.6 MB).
+- The media pack stays one composite picture at 530pt wide, as before. The grid geometry was proven first: rebuilding the November grid from the November doc's tiles with the same code gives today's hosted picture (same size, mean difference 1.96 of 255, which is JPEG noise; a 1px shift in any direction is clearly worse at 7.2). The Docs API refuses images over 25 megapixels, so the tiles are scaled into the grid, not placed at full size.
+- In Boris's Mansion doc the New York Times Square tile's box is 1.6% larger than its neighbours (229.67x133.8px against 226x130.67px). In the composite every tile has the same cell, as before. This is the one place the generator does not copy the doc to the pixel.
+- Mansion page 1 follows the new doc: title at 160.7pt, subtitle 205.5, Cast Name 247.0, CONGRATULATIONS! 305.2, first paragraph 344.1 (before: 166.7 / 213.5 / 253.0 / 321.2 / 362.1). The spacing values that produce this became per-show settings (`titleSpaceAbove`, `titleSpaceBelow`, `subtitleSpaceBelow`, `dividerSpaceBelow`, `congratsSpaceAbove`, `congratsSpaceBelow`); Island carries the values it had before, so its layout is unchanged.
+- The new page 4 graphics have a slightly different shape, so at the same 580pt width they are 1pt shorter (Island 381 to 380pt, Mansion 395 to 394pt) and the three lines under them sit 0.7 to 1.5pt higher. Nothing else on those pages moves.
+- Parts the docs did not change were left exactly as they are, including the places where the generator already differed from the design docs before this update (for example where a page breaks).
+
+Not touched: Normal (documentary), Next Level CEO, Reality, the other 49 nodes, every prompt, the wording of every letter, both dashboards.
+
+Verification:
+
+- Offline, live node code against the new code on every save still in the execution history (198 real saves, one of them a rep save): the harness reproduces the recorded production output for all 198. With the new code the 93 Island saves differ in exactly 4 values (the two picture addresses, the 1pt picture height, the link address), the 31 Mansion saves in exactly 10 (the same 4 plus the six page-1 spacing values), and Normal (67), Next Level CEO (6) and Reality (1) are byte-identical.
+- In the real n8n runtime on a private copy of the workflow (own unguessable webhook paths, created and deleted the same day): 14 real letters saved and exported as PDF, 7 Mansion and 7 Island, covering the shortest, typical and longest profiles in the history, plus a 79-character Cast Name on each show. Each was compared with the same letter's existing live document, line by line (one Mansion letter's live document had been edited by hand after saving, so for that one pages, sections and pictures were compared): same 8 pages, every line of text on the same page at the same horizontal position in the same font, and the only vertical movement is the intended one (Mansion page 1: 6 to 18pt higher; page 4: 0.7 to 1.5pt higher). Header, banner and co-production chart are pixel-identical; pages 4 and 6 carry the new pictures in the same boxes as before; the link opens the new picture; no font fell back. The long Cast Name wraps onto two lines and page 1 still ends 21pt (Mansion) and 28pt (Island) above the page limit.
+- Mansion page 1 measured against Boris's doc: all five positions above match to 0.1pt.
+- Pages 1, 4, 6 and 8 rendered side by side with the design docs and checked by eye.
+
+Deployed 2026-12-15T15:12:54Z (workflow `updatedAt`), 50 nodes, active, connections unchanged, only this node's code differs, published version is the new one. After the deploy, on the live workflow: a Mansion and an Island save are identical to the ones tested on the private copy (text positions identical, pictures pixel-identical); a documentary, a Next Level CEO and a Reality save are identical to the same letters' existing documents line by line and picture by picture. The first real letter after the deploy (an Island letter, 3 minutes later) came out on 8 pages with the new pictures, the new link and every section on its usual page. All 19 test documents were moved to the bin and the private copy was deleted.
+
+Letters made before the deploy keep the old pictures and are not touched; their media pack link still opens the old picture, which stays hosted. A letter generated before the deploy and saved after it gets the new pictures, because the look is applied at save time.
+
+Note for the next test run: documentary and Next Level CEO letters carry the prospect's name as a line of the letter text (there is no "Cast Name:" line to replace) and the document title is taken from it, so the two live test documents of those types were created under the real prospects' names. They were identified by document ID and binned five minutes later. Next time, replace the name line in the letter text for those types as well.
+
+Rollback: restore `n8n/backups/TfpAYWYtDpOLWo2M-before-dec-2026-picture-update-2026-12-15T15-12-53Z.json` (or put the previous code of this one node back). The previous pictures are still hosted under their old names.
+
 ## 2026-11-21 - Mansion of Money letters: new green design
 
 Source: Boris Edrovski in Slack (2026-11-20), "We have new updated design for Mansion of Money", design doc `1zvWJK7J7S0LieS1YNp7bXne2JLWYBRAAyogM28uv_5k` (the older design doc `1w7HSMsVKYPPI2sTtHFsF0ikeONnAWrx6dIbHvZ8JNeg` now holds the same design). The wording of the doc is identical to before; only the look changed, from gold to green. Syed's instruction: copy the doc exactly, nothing different.
