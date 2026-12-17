@@ -1,5 +1,37 @@
 # V2 Workflow Changelog
 
+## 2026-12-18 - Mansion and Island letters: media pack link moved to Google Drive
+
+Reason: same as the game show entry below. The "View the ... Media Pack" link showed the generator's own address (`green-light-v2-conditional-approval.vercel.app/workflow-assets/<show>/media-kit-2026-12.jpg`), and the generator has no login. Syed's decision (2026-12-18): the media packs live in Google Drive, owned by him, view-only for anyone with the link.
+
+What changed:
+
+- New folder in Syed's Drive: `Mansion and Island media packs - PUBLIC VIEW ONLY (linked from letters: never move, rename or delete)` (`16_E6lThKQhGNIpxu95PW9ZokSm8-LX9E`). It holds Boris's own one-page media pack PDFs, taken from the Dropbox links in his design docs and byte-identical to them (sha256 checked after upload): Mansion `1nUr-4asF5_wXb2KfCqcf05B_Fn6In1Q9` (26 MB), Island `19MrSQRMeL-shoOw3BTJQuyEpJE0mVdYU` (12 MB). Sharing: anyone with the link can view, owner Syed. Rendered at 2400x3300 they match the pictures hosted until now (mean difference about 2 of 255, JPEG noise), so a Prospect sees the same page as before, now as a PDF.
+- One node changed, `Prepare V2 Google Doc Body` (`n8n/nodes/prepare-v2-google-doc-body.js` and its copy `n8n/v2-designed-doc-formatter.js`): each of the two shows has a new setting `mediaKitUrl`, and the link uses it. The `mediaKit` file name was removed from the two `files` settings. Nothing else in the node changed.
+- The files are too large for the Drive connector (about 7 MB limit), so they were copied into Drive by a temporary private n8n helper that could only fetch those two Dropbox files into that one folder. It was deleted afterwards.
+
+Checks before the deploy:
+
+- Offline replay of six real saved letters (2 Mansion, 2 Island, 1 Normal, 1 Next Level CEO) through the old and the new node code: the old code reproduces each live run byte for byte; the new code gives the same output with exactly one difference, the link address, for Mansion and Island, and a byte-identical output for Normal and Next Level CEO. A Reality Show variant of the Normal run is also byte-identical. No Reality Show save was among the last 300 runs to replay directly.
+- A private copy of the workflow with the new code: the same made-up Mansion and Island letters saved on the live workflow (old code) and on the copy. All 8 pages are pixel-identical, text positions are identical, and the only difference is the link.
+
+Deployed 2026-12-17T22:26:23Z (workflow `updatedAt`), 50 nodes, active, connections, settings and name unchanged, only this node differs, published version is the new one. No run was in progress. After the deploy, on the live workflow:
+
+- The same made-up Mansion and Island letters saved again: pixel-identical to the "before" letters on all 8 pages, link is the Drive PDF, the generator address appears nowhere in the PDF.
+- Editors' dashboard: a Mansion and an Island letter generated from a made-up transcript and sent to Google Drive: 8 pages, same headings on the same pages, same picture counts, correct Drive link.
+- Rep page in Magic Mike (production, signed in): a Mansion and an Island letter generated from a pasted made-up transcript and finalised: the same result.
+- Editors' dashboard: a Normal letter generated and saved, to confirm the other letter types still save.
+- Both Drive links open without a Google sign-in, also at phone width.
+
+Letters made before the deploy keep the old link and are not touched, so `public/workflow-assets/<show>/media-kit-2026-12.jpg` and `media-kit.jpg` must stay hosted. The pictures inside the letter (header, banner, graphics) are still fetched by Google from `workflow-assets` when a letter is built; they are embedded in the document and their address does not appear in it.
+
+Rollback: restore `n8n/backups/TfpAYWYtDpOLWo2M-before-media-pack-drive-link-2026-12-17T22-26-23Z.json` (or put the previous code of this one node back).
+
+Also on 2026-12-18:
+
+- Editors' dashboard, Game Show section (`src/GameShow.jsx`, `src/styles.css`, commit `ebef4b9`): the "Letters made in this session" list has a "Clear list" button, a "Remove" per row and an "Open folder" link per row, with a line saying that nothing is deleted from Google Drive. The list is still kept only in the browser tab.
+- The repository was made private and then public again the same hour: with a private repository Vercel refuses to deploy commits whose Git author (`moonishaider`) is not a member of the Vercel team ("Git author must have access to the project on Vercel"). Before making it private again, that GitHub account has to be added to, or connected with, a member of the Vercel team.
+
 ## 2026-12-18 - Game show letters: media pack link moved to Google Drive
 
 Reason: Adedokun noticed (Slack, 2026-12-18) that the media pack link in the letter shows the generator's own address (`green-light-v2-conditional-approval.vercel.app/workflow-assets/gameshow/...`). Anyone who removes the end of that link lands on the editors' dashboard, which has no login. Syed's decision: put the media packs in Google Drive, owned by him, viewable by anyone with the link and editable only by him. Boris also asked for the media pack to be a PDF.

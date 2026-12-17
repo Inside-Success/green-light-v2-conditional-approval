@@ -189,8 +189,12 @@ if (showType === "mansion" || showType === "island") {
       titleSpaceAbove: 0, titleSpaceBelow: 0, subtitleSpaceBelow: 18, dividerSpaceBelow: 4, congratsSpaceAbove: 0, congratsSpaceBelow: 6,
       headSizes: { "CONGRATULATIONS!": 22, "YOUR COMPETITIVE PROFILE": 22, "DONE-FOR-YOU CONTENT PRODUCTION": 22, "MEDIA & CONTENT OPPORTUNITIES": 21, "MEDIA PACK": 22, "OUR UNIQUE CO-PRODUCTION MODEL": 22, "NEXT STEP": 22 },
       images: { fame: [1506, 1024], mediaPack: [2105, 2092], coprod: [1500, 1261] },
-      files: { header: "header-green.jpg", banner: "deadline-banner-green.png", fame: "content-production-2026-12.png", mediaPack: "media-pack-2026-12.jpg", mediaKit: "media-kit-2026-12.jpg" },
+      files: { header: "header-green.jpg", banner: "deadline-banner-green.png", fame: "content-production-2026-12.png", mediaPack: "media-pack-2026-12.jpg" },
       mediaKitLink: "View the Mansion of Money Media Pack",
+      // 2026-12-18: the link opens the designer's one-page media pack PDF in Google Drive (owned by Syed, view-only for anyone
+      // with the link). It must never point at the generator's own address. Letters made before this keep the old
+      // hosted picture (workflow-assets/<show>/media-kit-2026-12.jpg), which therefore stays hosted.
+      mediaKitUrl: "https://drive.google.com/file/d/1nUr-4asF5_wXb2KfCqcf05B_Fn6In1Q9/view",
       // In the doc only the show's name is green and underlined; "View the" in front of it is dark grey.
       linkColor: rgb("18A00A"), linkLead: "View the ", linkLeadColor: rgb("434343"),
       deadlineFill: rgb("FFFFFF"), deadlineBorder: rgb("18A00A"),
@@ -208,8 +212,9 @@ if (showType === "mansion" || showType === "island") {
       headSizes: { "CONGRATULATIONS!": 21, "YOUR COMPETITIVE PROFILE": 24, "DONE-FOR-YOU CONTENT PRODUCTION": 24, "MEDIA & CONTENT OPPORTUNITIES": 24, "MEDIA PACK": 25, "OUR UNIQUE CO-PRODUCTION MODEL": 24, "NEXT STEP ➡️": 20 },
       // 2026-12-15 (Boris's updated docs): new content graphic, 9 new media pack tiles and a new linked media pack.
       images: { fame: [1562, 1024], mediaPack: [2105, 2092], coprod: [1500, 1261] },
-      files: { header: "header.jpg", banner: "deadline-banner.png", fame: "content-production-2026-12.jpg", mediaPack: "media-pack-2026-12.jpg", mediaKit: "media-kit-2026-12.jpg" },
+      files: { header: "header.jpg", banner: "deadline-banner.png", fame: "content-production-2026-12.jpg", mediaPack: "media-pack-2026-12.jpg" },
       mediaKitLink: "View the Entrepreneurs Island Media Pack",
+      mediaKitUrl: "https://drive.google.com/file/d/19MrSQRMeL-shoOw3BTJQuyEpJE0mVdYU/view",
       linkColor: rgb("068EB0"),
       deadlineFill: rgb("015FBC"), deadlineBorder: rgb("F1C232"),
       deadlineHeadFont: "Plus Jakarta Sans", deadlineHeadWeight: 700, deadlineHeadColor: rgb("F1C232"), deadlineBodyColor: rgb("FFFFFF"),
@@ -435,11 +440,10 @@ if (showType === "mansion" || showType === "island") {
     } else if (/^•/.test(bLine)) {
       stylePara(cursor, bParaEnd, { ...BRAND_BULLET, spaceAbove: pt(0), spaceBelow: pt(3) }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow");
     } else if (bLine.endsWith(brand.mediaKitLink)) {
-      // "🔗 View the <Show> Media Pack": the link text opens the show's media kit hosted next to the other assets
-      // (a picture made from the designer's one-page media pack, so it opens fast and nothing depends on Dropbox).
+      // "🔗 View the <Show> Media Pack": the link text opens the show's media pack PDF in Google Drive (brand.mediaKitUrl).
       const linkStart = cursor + bLine.indexOf(brand.mediaKitLink);
       styleFont(cursor, cursor + bLen, brand.bodyFont, 13, 400);
-      styleText(linkStart, cursor + bLen, { link: { url: `${assetBase}/${brand.files.mediaKit}` }, underline: true, bold: true, foregroundColor: brand.linkColor }, "link,underline,bold,foregroundColor");
+      styleText(linkStart, cursor + bLen, { link: { url: brand.mediaKitUrl }, underline: true, bold: true, foregroundColor: brand.linkColor }, "link,underline,bold,foregroundColor");
       if (brand.linkLead && brand.mediaKitLink.startsWith(brand.linkLead)) styleText(linkStart, linkStart + brand.linkLead.length, { underline: false, foregroundColor: brand.linkLeadColor }, "underline,foregroundColor");
       stylePara(cursor, bParaEnd, { ...BRAND_INDENT, spaceAbove: pt(6), spaceBelow: pt(6) }, "indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow");
     } else if (/^Before your second call/.test(bLine) || /^(It has the potential to become:|These may include:|During your next call we will discuss:)$/.test(bLine)) {

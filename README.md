@@ -9,6 +9,7 @@ Separate content-first dashboard for the V2 Inside Success TV Conditional Castin
 - Draft generation does not create a Google Doc. The edited draft is sent to Google Drive only after clicking the save button.
 - Generated documents are named with `V2`.
 - The V2 workflow uses Rudy's Conditional Casting Approval template and Rudy Framework Brief for content slot filling.
+- Links inside a letter must never point at this site's address (it has no login). Media packs live in Google Drive, owned by Syed, view-only for anyone with the link. The pictures under `public/workflow-assets/` must stay where they are: Google fetches them when a letter is built, and letters sent before 2026-12-18 link to the `media-kit` pictures there.
 
 ## Game show letters
 
