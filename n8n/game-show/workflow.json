@@ -1,0 +1,1328 @@
+{
+  "name": "Green Light - Game Show Letters",
+  "nodes": [
+    {
+      "id": "68e3bd46-689b-5afd-b18f-1512f67ebbc2",
+      "name": "Game Show Letters Webhook",
+      "webhookId": "d16ff593-565d-52a3-97cf-56ff4727f693",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "onError": "continueRegularOutput",
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "green-light-game-show-letters",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "106beb46-6b22-553f-8af9-0d601e8de971",
+      "name": "Read Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Read Request\n// Checks the request and builds the one \"state\" item that travels through the whole workflow.\n// No AI and no transcript: a game show letter is a copy of a fixed master doc with the name filled in.\nconst CONFIG = {\n  editorsParentFolderId: '1p5OoD3QlqhhHA0V0Eg02ZI4fkUQ13HwN', // \"Client's PDFs Green Light Letter\"\n  repsParentFolderId: '1X_CY7Rx2CW0XYF9xk1i98cQkCi6qHcYq', // its \"Reps\" subfolder\n  stagingFolderId: '1gzwAx4jrm0sGf9pxbHf6WHUF8l6phb7Y', // private; letters are built here, then moved out\n  masters: {\n    standard: '1SMaXxFpoSollXeX_Zxzsuk1DRe2bwRReN68cAoRYSxM',\n    vip: '1FAGRIOegQv4G5gVAyDYdzNBO8GS1a_pUMIvtQroYgz4',\n  },\n};\nconst PACKAGE_LABEL = { standard: 'Standard', vip: 'VIP' };\nconst MAX_ROWS = 20; // letters made per request\nconst MAX_VERIFY_ROWS = 500;\nconst MAX_NAME_CHARS = 60;\nconst DEFAULT_EDITOR_NAME = 'Adedokun Adedoyin';\n\n// Width of each character of the \"Cast Name\" line (Plus Jakarta Sans Bold 14pt), in em, measured from real\n// letters on 2026-12-18 (see n8n/game-show/name-widths.json). The line holds 27.39 em after \"Cast Name:  \".\n// A name wider than NAME_LIMIT_EM would wrap onto a second line and push every page after it down,\n// so it is refused instead. Characters that are not in the table count as 1 em (the widest normal case).\nconst NAME_LIMIT_EM = 26.5;\nconst NAME_WIDTH_GROUPS = [[0.178,\" \"],[0.228,\"\\u00ed\\u00ee\\u00ef\"],[0.252,\"ijl\"],[0.279,\"I\\u00cc\\u00cd\\u00ce\\u00cf\"],[0.288,\"\\u00ec\"],[0.311,\"'\"],[0.357,\",\\u2018\\u2019\"],[0.371,\"!\"],[0.374,\"r\"],[0.378,\".:\\u00b7\"],[0.379,\"()\"],[0.391,\"f\"],[0.393,\"J\"],[0.398,\";\"],[0.403,\"1\"],[0.413,\"t\"],[0.481,\"z\\u017e\"],[0.506,\"/\"],[0.514,\"s\\u0161\"],[0.54,\"*\"],[0.542,\"T\"],[0.543,\"L\"],[0.558,\"x\"],[0.559,\"7\"],[0.56,\"\\u201c\\u201d\"],[0.566,\"v\"],[0.571,\"Z\\u017d\"],[0.576,\"F\"],[0.577,\"k\"],[0.58,\"a\\u00e0\\u00e1\\u00e2\\u00e3\\u00e4\\u00e5\"],[0.583,\"?\"],[0.586,\"y\\u00fd\\u00ff\"],[0.593,\"hnu\\u00f1\\u00f9\\u00fa\\u00fb\\u00fc\"],[0.595,\"E\\u00c8\\u00c9\\u00ca\\u00cb\"],[0.597,\"2\"],[0.6,\"-\"],[0.602,\"69\"],[0.608,\"c\\u00e7\"],[0.611,\"3\"],[0.612,\"e\\u00e8\\u00e9\\u00ea\\u00eb\"],[0.615,\"5\"],[0.63,\"\\u0178\"],[0.632,\"8\"],[0.641,\"\\u00df\"],[0.642,\"$\"],[0.647,\"S\\u0160\"],[0.648,\"P\"],[0.652,\"go\\u00f2\\u00f3\\u00f4\\u00f5\\u00f6\\u00f8\"],[0.654,\"4\"],[0.655,\"\\u2013\"],[0.66,\"+=Y\\u00dd\"],[0.661,\"RX\"],[0.663,\"_\"],[0.672,\"bdpq\"],[0.679,\"K\"],[0.691,\"B\"],[0.697,\"V\"],[0.708,\"0\"],[0.712,\"A\\u00c0\\u00c1\\u00c2\\u00c3\\u00c4\\u00c5\"],[0.718,\"U\\u00d9\\u00da\\u00db\\u00dc\"],[0.733,\"H\"],[0.74,\"D\"],[0.741,\"N\\u00d1\"],[0.774,\"C\\u00c7\"],[0.793,\"&\"],[0.807,\"G\"],[0.877,\"OQ\\u00d2\\u00d3\\u00d4\\u00d5\\u00d6\\u00d8\"],[0.882,\"w\"],[0.892,\"M\"],[0.914,\"#\"],[0.923,\"m\"],[0.924,\"@\"],[0.967,\"\\u00e6\"],[0.985,\"\\u2014\"],[0.99,\"\\u00c6\"],[1.019,\"W\"],[1.045,\"%\"],[1.054,\"\\u0153\"],[1.22,\"\\u0152\"]];\nconst NAME_WIDTHS = new Map();\nfor (const [width, chars] of NAME_WIDTH_GROUPS) for (const ch of chars) NAME_WIDTHS.set(ch, width);\nfunction nameWidthEm(name) {\n  let total = 0;\n  for (const ch of name) total += NAME_WIDTHS.has(ch) ? NAME_WIDTHS.get(ch) : 1;\n  return total;\n}\n\nconst body = ($input.first().json || {}).body || {};\n\nfunction reject(status, error, extra = {}) {\n  return [{ json: { ok: false, status, response: { ok: false, error, ...extra } } }];\n}\n\nfunction cleanFolderName(value) {\n  return String(value || '')\n    .replace(/[\\\\/:*?\"<>|]/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// Control and invisible characters (zero-width spaces, direction marks, line separators) become a plain space.\nconst INVISIBLE = new RegExp(\n  `[${['0000-001F', '007F-009F', '200B-200F', '2028-202F', '2060', 'FEFF']\n    .map((range) => range.split('-').map((hex) => String.fromCharCode(parseInt(hex, 16))).join('-'))\n    .join('')}]`,\n  'g',\n);\n\nfunction cleanCastName(value) {\n  return String(value ?? '')\n    .normalize('NFC')\n    .replace(INVISIBLE, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\n// Small stable hash, so a row whose name or package changed is never matched to an older letter.\nfunction hash(text) {\n  let h = 0x811c9dc5;\n  for (let i = 0; i < text.length; i += 1) {\n    const code = text.charCodeAt(i);\n    h = Math.imul(h ^ (code & 0xff), 0x01000193) >>> 0;\n    h = Math.imul(h ^ (code >> 8), 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\n// Batch folder name: date and time in US Eastern time, for example \"2026-12-17 10.15 PM ET\".\nfunction batchFolderName(value) {\n  let date = new Date(value || Date.now());\n  if (Number.isNaN(date.getTime())) date = new Date();\n  const parts = {};\n  for (const part of new Intl.DateTimeFormat('en-US', {\n    timeZone: 'America/New_York',\n    year: 'numeric',\n    month: '2-digit',\n    day: '2-digit',\n    hour: '2-digit',\n    minute: '2-digit',\n    hour12: true,\n  }).formatToParts(date)) {\n    parts[part.type] = part.value;\n  }\n  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}.${parts.minute} ${String(parts.dayPeriod || '').toUpperCase()} ET`;\n}\n\nconst action = body.action === undefined ? 'create' : String(body.action);\nif (!['create', 'verify'].includes(action)) return reject(400, 'Unknown action.');\n\nconst batchId = String(body.batch_id || '');\nif (!/^[A-Za-z0-9_-]{8,48}$/.test(batchId)) return reject(400, 'batch_id is missing or not valid.');\n\nconst folderGroup = body.folder_group === 'reps' ? 'reps' : 'editors';\nconst mode = body.mode === 'batch' ? 'batch' : 'single';\nif (folderGroup === 'reps' && mode === 'batch') return reject(400, 'Batches are not available on the rep page.');\n\nlet editorName = cleanFolderName(body.editor_name).slice(0, 80).trim();\nif (!editorName) {\n  if (folderGroup === 'reps') return reject(400, 'The rep name is missing.');\n  editorName = DEFAULT_EDITOR_NAME;\n}\n\nconst rawRows = Array.isArray(body.rows) ? body.rows : [];\nconst maxRows = action === 'verify' ? MAX_VERIFY_ROWS : MAX_ROWS;\nif (!rawRows.length) return reject(400, 'No letters were requested.');\nif (rawRows.length > maxRows) {\n  return reject(400, `Too many letters in one request (${rawRows.length}). The limit is ${maxRows}.`);\n}\n\nconst rows = [];\nconst rowErrors = [];\nconst seenIds = new Set();\nrawRows.forEach((raw, index) => {\n  const source = raw && typeof raw === 'object' ? raw : {};\n  const rowId = String(source.row_id ?? '');\n  const castName = cleanCastName(source.cast_name);\n  const pkg = String(source.package ?? '').trim().toLowerCase();\n  let error = '';\n  if (!/^[A-Za-z0-9_-]{1,24}$/.test(rowId)) error = 'row_id is missing or not valid.';\n  else if (seenIds.has(rowId)) error = 'row_id is used twice.';\n  else if (!castName) error = 'The name is empty.';\n  else if (Array.from(castName).length > MAX_NAME_CHARS) error = `The name is longer than ${MAX_NAME_CHARS} characters.`;\n  else if (nameWidthEm(castName) > NAME_LIMIT_EM) error = 'The name is too long to fit on one line of the letter.';\n  else if (!CONFIG.masters[pkg]) error = 'The type must be Standard or VIP.';\n  if (error) {\n    rowErrors.push({ row_id: rowId, position: index + 1, error });\n    return;\n  }\n  seenIds.add(rowId);\n  rows.push({\n    row_id: rowId,\n    cast_name: castName,\n    package: pkg,\n    title: `Game Show ${PACKAGE_LABEL[pkg]} x ${castName}`,\n    master_id: CONFIG.masters[pkg],\n    key: `${rowId}.${hash(`${pkg}|${castName}`)}`,\n    state: 'new',\n  });\n});\nif (rowErrors.length) {\n  return reject(400, 'Some rows are not valid. Nothing was created.', { row_errors: rowErrors });\n}\n\nconst levels = [{ name: editorName, key: editorName.toLowerCase() }];\nif (folderGroup === 'editors') {\n  levels.push({ name: 'Game Show', key: 'game show' });\n  if (mode === 'batch') {\n    const name = batchFolderName(body.batch_started_at);\n    levels.push({ name, key: name.toLowerCase(), tag: batchId });\n  }\n}\n\nconst hint = mode === 'batch' && /^[A-Za-z0-9_-]{10,80}$/.test(String(body.folder_id || '')) ? String(body.folder_id) : '';\n\nreturn [{\n  json: {\n    ok: true,\n    status: 200,\n    action,\n    route: action === 'verify' ? 'verify' : hint ? 'hint' : 'lookup',\n    started_ms: Date.now(),\n    folder_group: folderGroup,\n    mode,\n    editor_name: editorName,\n    batch_id: batchId,\n    staging_folder_id: CONFIG.stagingFolderId,\n    parent_id: folderGroup === 'reps' ? CONFIG.repsParentFolderId : CONFIG.editorsParentFolderId,\n    levels,\n    level_index: 0,\n    folder_path: [],\n    hint_folder_id: hint,\n    target_folder_id: '',\n    replace_attempt: 0,\n    rows,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "063307e0-7960-5a43-9f30-d2092f7fc54b",
+      "name": "Request OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "9d56ce93-23c2-5ddf-8aee-666d92fe963d",
+              "leftValue": "={{ $json.ok === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a062dbe5-b142-5508-a467-944f1da680b4",
+      "name": "Verify Only?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e732821a-3bb7-58bb-acda-6b1c8b11b423",
+              "leftValue": "={{ $json.route === 'verify' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c88386fb-5de8-5e35-9e86-c248fcf25c76",
+      "name": "Folder Hint?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "08d39377-c02c-5754-b386-415f17d20b44",
+              "leftValue": "={{ $json.route === 'hint' }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2f3f6420-528c-5074-99b9-cebbde104500",
+      "name": "Get Hinted Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        1200,
+        240
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://www.googleapis.com/drive/v3/files/' + $json.hint_folder_id + '?fields=id,name,mimeType,trashed,appProperties&supportsAllDrives=true' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "14ae22b2-482f-5480-929c-78bb70fcba4c",
+      "name": "Check Hinted Folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        240
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Check Hinted Folder\n// Later groups of a batch send back the batch folder id they were given by the first group.\n// It is used only if Drive confirms it is the folder that was created for this same batch;\n// otherwise the folders are looked up by name as usual.\nconst state = $('Read Request').first().json;\nconst res = $input.first().json || {};\nconst file = res.statusCode === 200 && res.body && typeof res.body === 'object' ? res.body : null;\nconst valid = Boolean(\n  file &&\n    file.id === state.hint_folder_id &&\n    file.mimeType === 'application/vnd.google-apps.folder' &&\n    file.trashed !== true &&\n    file.appProperties &&\n    file.appProperties.gs_batch === state.batch_id,\n);\nif (!valid) return [{ json: { ...state, hint_folder_id: '' } }];\nreturn [{\n  json: {\n    ...state,\n    parent_id: file.id,\n    level_index: state.levels.length,\n    folder_path: state.levels.map((level, index) => (index === state.levels.length - 1 ? file.name : level.name)),\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "f23081ed-752d-570b-ae13-bee829e4d323",
+      "name": "Folder Step",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Folder Step\n// Entry point of the folder loop: one pass per folder level (editor, \"Game Show\", batch date and time).\nreturn [{ json: $input.first().json }];\n"
+      }
+    },
+    {
+      "id": "73aca9e0-6adf-564d-8432-dd3c88f39a46",
+      "name": "List Folders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        1440,
+        520
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"mimeType='application/vnd.google-apps.folder' and trashed=false and '\" + $json.parent_id + \"' in parents\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name,createdTime,appProperties)"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "pageSize",
+              "value": "1000"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "683125de-7522-5bd4-b759-901c4d92f7be",
+      "name": "Pick Folder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        520
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Pick Folder\n// Finds the wanted folder among the subfolders of the current parent, or asks for it to be created.\nconst state = $('Folder Step').first().json;\nconst res = $input.first().json || {};\nif (!state.ok) return [{ json: state }];\n\nfunction cleanFolderName(value) {\n  return String(value || '')\n    .replace(/[\\\\/:*?\"<>|]/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nif (!Array.isArray(res.files)) {\n  return [{\n    json: {\n      ...state,\n      ok: false,\n      status: 500,\n      need_create: false,\n      error: 'Google Drive did not answer the folder lookup. No letter was created by this request. Please try again.',\n    },\n  }];\n}\n\nconst level = state.levels[state.level_index];\nconst sameName = res.files\n  .filter((file) => cleanFolderName(file.name).toLowerCase() === level.key)\n  .sort((a, b) => String(a.createdTime || '').localeCompare(String(b.createdTime || '')));\n// A batch folder is matched by the batch it was created for, never by name alone:\n// two batches started in the same minute must not share a folder.\nconst match = level.tag\n  ? res.files.find((file) => file.appProperties && file.appProperties.gs_batch === level.tag)\n  : sameName[0];\n\nif (match) {\n  return [{\n    json: {\n      ...state,\n      parent_id: match.id,\n      level_index: state.level_index + 1,\n      folder_path: [...state.folder_path, match.name],\n      need_create: false,\n    },\n  }];\n}\n\nconst name = level.tag && sameName.length ? `${level.name} (${state.batch_id.slice(-4)})` : level.name;\nconst createBody = { name, mimeType: 'application/vnd.google-apps.folder', parents: [state.parent_id] };\nif (level.tag) createBody.appProperties = { gs_batch: level.tag };\nreturn [{ json: { ...state, need_create: true, create_body: createBody } }];\n"
+      }
+    },
+    {
+      "id": "780afca2-1c02-55e7-b00d-4946575dcad7",
+      "name": "Create Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "084ccb47-30a4-5c2e-a92f-fc40e23963d2",
+              "leftValue": "={{ $json.ok === true && $json.need_create === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f0206f6d-5696-53fa-8f02-5cd8a2d612fc",
+      "name": "Create Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        2160,
+        440
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/drive/v3/files?fields=id,name&supportsAllDrives=true",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.create_body }}"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "c7ced173-7312-5f50-a195-faa3e4ea8468",
+      "name": "Folder Created",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        440
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Folder Created\nconst state = $('Pick Folder').first().json;\nconst res = $input.first().json || {};\nconst file = res.statusCode === 200 && res.body && res.body.id ? res.body : null;\nif (!file) {\n  return [{\n    json: {\n      ...state,\n      ok: false,\n      status: 500,\n      need_create: false,\n      error: 'Google Drive could not create the folder for these letters. No letter was created by this request. Please try again.',\n    },\n  }];\n}\nconst next = { ...state, parent_id: file.id, level_index: state.level_index + 1, folder_path: [...state.folder_path, file.name], need_create: false };\ndelete next.create_body;\nreturn [{ json: next }];\n"
+      }
+    },
+    {
+      "id": "4f207970-a582-5339-a432-291820d8810e",
+      "name": "More Folders?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2640,
+        520
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "8e0ef938-8586-5aa4-bc7c-ff9b579fa610",
+              "leftValue": "={{ $json.ok === true && $json.level_index < $json.levels.length }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a596cfca-2b36-52a1-acc9-e2825390a612",
+      "name": "Folders Ready",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Folders Ready\n// The folder the finished letters go into is now known (not needed for a verify request).\nconst state = $input.first().json;\nreturn [{ json: { ...state, target_folder_id: state.ok && state.action === 'create' ? state.parent_id : '' } }];\n"
+      }
+    },
+    {
+      "id": "64a26903-63f1-50cf-bccc-acd743169d10",
+      "name": "Find Existing Letters",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        3120,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/drive/v3/files",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ \"appProperties has { key='gs_batch' and value='\" + $json.batch_id + \"' } and trashed=false and mimeType='application/vnd.google-apps.document'\" }}"
+            },
+            {
+              "name": "fields",
+              "value": "files(id,name,parents,appProperties,createdTime)"
+            },
+            {
+              "name": "supportsAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "includeItemsFromAllDrives",
+              "value": "true"
+            },
+            {
+              "name": "pageSize",
+              "value": "1000"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "9cfd73bd-f982-5c15-8a6c-9dc666df737a",
+      "name": "Plan Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Plan Rows\n// Looks at the letters that already exist for this batch, so a repeated request never makes a second\n// letter for the same person. A letter still in the private staging folder is unfinished; a letter\n// anywhere else is finished.\nconst state = $('Folders Ready').first().json;\nconst res = $input.first().json || {};\nconst none = { n_copy: 0, n_replace: 0, n_move: 0 };\nif (!state.ok) return [{ json: { ...state, ...none } }];\nif (!Array.isArray(res.files)) {\n  return [{\n    json: {\n      ...state,\n      ...none,\n      ok: false,\n      status: 500,\n      error: 'Google Drive did not answer the check for letters already made. No letter was created by this request. Please try again.',\n    },\n  }];\n}\n\nconst byKey = new Map();\nconst sorted = [...res.files].sort((a, b) => String(a.createdTime || '').localeCompare(String(b.createdTime || '')));\nfor (const file of sorted) {\n  const key = file.appProperties && file.appProperties.gs_row;\n  if (!key) continue;\n  if (!byKey.has(key)) byKey.set(key, []);\n  byKey.get(key).push(file);\n}\nconst isStaged = (file) => Array.isArray(file.parents) && file.parents.includes(state.staging_folder_id);\n\nconst expectedKeys = new Set();\nconst rows = state.rows.map((row) => {\n  expectedKeys.add(row.key);\n  const files = byKey.get(row.key) || [];\n  const finished = files.filter((file) => !isStaged(file));\n  const staged = files.filter(isStaged);\n  if (finished.length) {\n    return {\n      ...row,\n      state: 'done',\n      reused: true,\n      doc_id: finished[0].id,\n      found_title: finished[0].name,\n      duplicate_doc_ids: finished.slice(1).map((file) => file.id),\n    };\n  }\n  if (staged.length) return { ...row, state: state.action === 'verify' ? 'incomplete' : 'staged', lenient: true, doc_id: staged[0].id };\n  return { ...row, state: state.action === 'verify' ? 'missing' : 'copy' };\n});\n\nconst extra = sorted\n  .filter((file) => !isStaged(file) && !(file.appProperties && expectedKeys.has(file.appProperties.gs_row)))\n  .map((file) => ({ doc_id: file.id, title: file.name }));\n\nreturn [{\n  json: {\n    ...state,\n    rows,\n    extra_docs: state.action === 'verify' ? extra : [],\n    n_copy: rows.filter((row) => row.state === 'copy').length,\n    n_replace: 0,\n    n_move: 0,\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "4c73e549-6fa6-5c29-a78e-007de2744b98",
+      "name": "Copies Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3600,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "e2896eae-07bf-59a4-9fea-f1fe604abcdb",
+              "leftValue": "={{ $json.ok === true && $json.action === 'create' && $json.n_copy > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6f9c85d0-e55d-54e0-bf5e-b8c77d031f72",
+      "name": "Fan Out Copies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Fan Out Copies\n// One item per letter that has to be made. Each copy is created in the private staging folder,\n// tagged with its batch and row so it can be found again.\nconst state = $input.first().json;\nreturn state.rows\n  .filter((row) => row.state === 'copy')\n  .map((row) => ({\n    json: {\n      row_id: row.row_id,\n      url: `https://www.googleapis.com/drive/v3/files/${row.master_id}/copy?fields=id,name,parents&supportsAllDrives=true`,\n      body: {\n        name: row.title,\n        parents: [state.staging_folder_id],\n        appProperties: { gs_batch: state.batch_id, gs_row: row.key, gs_pkg: row.package },\n      },\n    },\n  }));\n"
+      }
+    },
+    {
+      "id": "9bdf300f-4192-5550-9516-a32729183e45",
+      "name": "Copy Master",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        4080,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "3d5a952e-66c3-50e9-8ae4-4746f48d4391",
+      "name": "Collect Copies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Collect Copies\nconst state = $('Plan Rows').first().json;\nconst sent = $('Fan Out Copies').all();\nconst results = $input.all();\n\nfunction describe(res) {\n  const status = res && res.statusCode ? `Google answered ${res.statusCode}` : 'No answer from Google';\n  const detail = res && res.body && res.body.error && res.body.error.message ? `: ${String(res.body.error.message).slice(0, 160)}` : '';\n  return `${status}${detail}`;\n}\n\nconst outcome = new Map();\nif (results.length === sent.length) {\n  sent.forEach((item, index) => outcome.set(item.json.row_id, results[index].json || {}));\n}\nconst rows = state.rows.map((row) => {\n  if (row.state !== 'copy') return row;\n  const res = outcome.get(row.row_id);\n  if (res && res.statusCode === 200 && res.body && res.body.id) return { ...row, state: 'staged', doc_id: res.body.id };\n  return { ...row, state: 'failed', retry: true, error: `The letter could not be copied (${describe(res)}).` };\n});\nreturn [{ json: { ...state, rows } }];\n"
+      }
+    },
+    {
+      "id": "9738118e-14d6-5285-b950-59ede1908d7b",
+      "name": "Replace Step",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Replace Step\n// Entry point of the \"fill in the name\" loop. Runs again only for letters Google was too busy to fill in.\nconst state = $input.first().json;\nreturn [{ json: { ...state, n_replace: state.ok ? state.rows.filter((row) => row.state === 'staged').length : 0 } }];\n"
+      }
+    },
+    {
+      "id": "6b39c0cf-97bd-5a2f-90f5-5c5aeeac8178",
+      "name": "Replaces Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4800,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "a6bcf823-fdc9-5cbb-a3c1-cdce2bcd1b92",
+              "leftValue": "={{ $json.n_replace > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8b30ce8c-344d-5f36-9c96-809add7e0cf9",
+      "name": "Fan Out Replaces",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5040,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Fan Out Replaces\nconst state = $input.first().json;\nreturn state.rows\n  .filter((row) => row.state === 'staged')\n  .map((row) => ({\n    json: {\n      row_id: row.row_id,\n      url: `https://docs.googleapis.com/v1/documents/${row.doc_id}:batchUpdate`,\n      body: {\n        requests: [{ replaceAllText: { containsText: { text: '[Cast Name]', matchCase: true }, replaceText: row.cast_name } }],\n      },\n    },\n  }));\n"
+      }
+    },
+    {
+      "id": "ab29b06c-a40f-5e94-98cb-aaeff5a38c92",
+      "name": "Fill In Name",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        5280,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDocsOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 1000
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}"
+      },
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "cKUAWmLGskh7kIOm",
+          "name": "Syed Moonis Haider google doc"
+        }
+      }
+    },
+    {
+      "id": "6927d8f2-7517-5f8e-b413-09cd4ec6431e",
+      "name": "Collect Replaces",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5520,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Collect Replaces\n// A letter counts as filled in only when Google reports that exactly one \"[Cast Name]\" was replaced.\n// \"Nothing replaced\" is accepted only for a letter that an earlier, unanswered attempt may already have filled in.\nconst state = $('Replace Step').first().json;\nconst sent = $('Fan Out Replaces').all();\nconst results = $input.all();\n\nfunction describe(res) {\n  const status = res && res.statusCode ? `Google answered ${res.statusCode}` : 'No answer from Google';\n  const detail = res && res.body && res.body.error && res.body.error.message ? `: ${String(res.body.error.message).slice(0, 160)}` : '';\n  return `${status}${detail}`;\n}\n\nconst outcome = new Map();\nif (results.length === sent.length) {\n  sent.forEach((item, index) => outcome.set(item.json.row_id, results[index].json || {}));\n}\nconst rows = state.rows.map((row) => {\n  if (row.state !== 'staged') return row;\n  const res = outcome.get(row.row_id);\n  const status = res && res.statusCode;\n  if (status === 200) {\n    const reply = res.body && Array.isArray(res.body.replies) && res.body.replies[0] && res.body.replies[0].replaceAllText;\n    const changed = reply && reply.occurrencesChanged ? reply.occurrencesChanged : 0;\n    if (changed === 1 || (changed === 0 && row.lenient)) return { ...row, state: 'filled' };\n    return {\n      ...row,\n      state: 'failed',\n      retry: false,\n      error: `The master letter did not have exactly one [Cast Name] to fill in (found ${changed}). The letter was not released. Tell Syed.`,\n    };\n  }\n  if (!status || status === 429 || status >= 500 || status === 403) {\n    // Unknown or \"too busy\": try again in this same request; the earlier attempt may have gone through.\n    return { ...row, lenient: true, last_error: describe(res) };\n  }\n  return { ...row, state: 'failed', retry: true, error: `The name could not be filled in (${describe(res)}).` };\n});\nconst attempt = state.replace_attempt + 1;\nreturn [{ json: { ...state, rows, replace_attempt: attempt, n_retry: rows.filter((row) => row.state === 'staged').length } }];\n"
+      }
+    },
+    {
+      "id": "ebc81ae7-19b1-59a7-a4b1-cd5ca633b19a",
+      "name": "Retry Replaces?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5760,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "72514594-ba5e-5ff1-aff7-f5e5d3b0dffd",
+              "leftValue": "={{ $json.n_retry > 0 && $json.replace_attempt < 4 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4d354765-d287-5d68-b178-32e8562bafa8",
+      "name": "Wait Before Retry",
+      "webhookId": "d82ef5ef-4a94-526b-98fb-6f4342080005",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        6000,
+        180
+      ],
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      }
+    },
+    {
+      "id": "79b1e021-96aa-5acb-bed8-789d17ebd623",
+      "name": "Move Step",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6240,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Move Step\n// Letters that are filled in are moved out of staging into the folder. Anything still unfinished stays private.\nconst state = $input.first().json;\nconst rows = state.rows.map((row) =>\n  row.state === 'staged'\n    ? { ...row, state: 'failed', retry: true, error: `Google was too busy to fill in the name (${row.last_error || 'no answer'}). The letter was not released.` }\n    : row,\n);\nreturn [{ json: { ...state, rows, n_move: state.ok ? rows.filter((row) => row.state === 'filled').length : 0 } }];\n"
+      }
+    },
+    {
+      "id": "b45076a5-f888-5ef1-a153-2537b1fd4794",
+      "name": "Moves Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6480,
+        400
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "bc187d06-286c-59d5-b5e6-9d4a86477abf",
+              "leftValue": "={{ $json.n_move > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "92951eae-df38-52bc-8b10-cc402ffa19c9",
+      "name": "Fan Out Moves",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6720,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Fan Out Moves\nconst state = $input.first().json;\nreturn state.rows\n  .filter((row) => row.state === 'filled')\n  .map((row) => ({\n    json: {\n      row_id: row.row_id,\n      url: `https://www.googleapis.com/drive/v3/files/${row.doc_id}?addParents=${state.target_folder_id}&removeParents=${state.staging_folder_id}&fields=id,name,parents&supportsAllDrives=true`,\n      body: { name: row.title },\n    },\n  }));\n"
+      }
+    },
+    {
+      "id": "7e0e95ac-e412-5540-b2c9-8012d96ee8c6",
+      "name": "Move To Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "onError": "continueRegularOutput",
+      "position": [
+        6960,
+        300
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleDriveOAuth2Api",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 500
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}"
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "DNHQW1ocebp5IHio",
+          "name": "Syed Moonis Haider cred"
+        }
+      }
+    },
+    {
+      "id": "cba4ee56-678b-5326-84a8-bd7f411258d5",
+      "name": "Collect Moves",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7200,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Collect Moves\nconst state = $('Move Step').first().json;\nconst sent = $('Fan Out Moves').all();\nconst results = $input.all();\n\nfunction describe(res) {\n  const status = res && res.statusCode ? `Google answered ${res.statusCode}` : 'No answer from Google';\n  const detail = res && res.body && res.body.error && res.body.error.message ? `: ${String(res.body.error.message).slice(0, 160)}` : '';\n  return `${status}${detail}`;\n}\n\nconst outcome = new Map();\nif (results.length === sent.length) {\n  sent.forEach((item, index) => outcome.set(item.json.row_id, results[index].json || {}));\n}\nconst rows = state.rows.map((row) => {\n  if (row.state !== 'filled') return row;\n  const res = outcome.get(row.row_id);\n  const parents = res && res.body && Array.isArray(res.body.parents) ? res.body.parents : [];\n  if (res && res.statusCode === 200 && parents.includes(state.target_folder_id) && !parents.includes(state.staging_folder_id)) {\n    return { ...row, state: 'done' };\n  }\n  return { ...row, state: 'failed', retry: true, error: `The finished letter could not be moved into the folder (${describe(res)}).` };\n});\nreturn [{ json: { ...state, rows } }];\n"
+      }
+    },
+    {
+      "id": "2b44baec-1418-5246-984c-a94754e0c644",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7440,
+        400
+      ],
+      "parameters": {
+        "jsCode": "// Game Show letters - Build Response\nconst state = $input.first().json;\nconst docUrl = (id) => `https://docs.google.com/document/d/${id}/edit`;\nconst pdfUrl = (id) => `https://docs.google.com/document/d/${id}/export?format=pdf`;\n\nif (!state.ok) {\n  return [{\n    json: {\n      status: state.status || 500,\n      response: { ok: false, error: state.error || 'The request failed.', retry_safe: true, batch_id: state.batch_id },\n    },\n  }];\n}\n\nif (state.action === 'verify') {\n  const rows = state.rows.map((row) => {\n    const found = row.state === 'done';\n    const titleOk = found && row.found_title === row.title;\n    const duplicates = row.duplicate_doc_ids || [];\n    let status = 'ok';\n    if (row.state === 'missing') status = 'missing';\n    else if (row.state === 'incomplete') status = 'incomplete';\n    else if (!titleOk) status = 'wrong_title';\n    else if (duplicates.length) status = 'duplicate';\n    return {\n      row_id: row.row_id,\n      cast_name: row.cast_name,\n      package: row.package,\n      status,\n      title: row.title,\n      found_title: row.found_title || '',\n      doc_id: found ? row.doc_id : '',\n      doc_url: found ? docUrl(row.doc_id) : '',\n      pdf_url: found ? pdfUrl(row.doc_id) : '',\n      duplicate_doc_urls: duplicates.map(docUrl),\n    };\n  });\n  const count = (status) => rows.filter((row) => row.status === status).length;\n  return [{\n    json: {\n      status: 200,\n      response: {\n        ok: true,\n        action: 'verify',\n        batch_id: state.batch_id,\n        expected: rows.length,\n        found_ok: count('ok'),\n        missing: count('missing'),\n        incomplete: count('incomplete'),\n        wrong_title: count('wrong_title'),\n        duplicate: count('duplicate'),\n        extra: (state.extra_docs || []).map((doc) => ({ title: doc.title, doc_url: docUrl(doc.doc_id) })),\n        all_good: count('ok') === rows.length && !(state.extra_docs || []).length,\n        took_ms: Date.now() - state.started_ms,\n        rows,\n      },\n    },\n  }];\n}\n\nconst rows = state.rows.map((row) => {\n  const done = row.state === 'done';\n  return {\n    row_id: row.row_id,\n    cast_name: row.cast_name,\n    package: row.package,\n    ok: done,\n    status: done ? (row.reused ? 'already_made' : 'created') : 'failed',\n    title: row.title,\n    doc_id: done ? row.doc_id : '',\n    doc_url: done ? docUrl(row.doc_id) : '',\n    pdf_url: done ? pdfUrl(row.doc_id) : '',\n    error: done ? '' : row.error || 'The letter was not made.',\n    retry: done ? false : row.retry !== false,\n  };\n});\nreturn [{\n  json: {\n    status: 200,\n    response: {\n      ok: true,\n      action: 'create',\n      batch_id: state.batch_id,\n      editor_name: state.editor_name,\n      folder_id: state.target_folder_id,\n      folder_url: `https://drive.google.com/drive/folders/${state.target_folder_id}`,\n      folder_path: state.folder_path,\n      created: rows.filter((row) => row.status === 'created').length,\n      already_made: rows.filter((row) => row.status === 'already_made').length,\n      failed: rows.filter((row) => !row.ok).length,\n      fill_in_attempts: state.replace_attempt,\n      took_ms: Date.now() - state.started_ms,\n      rows,\n    },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "06465573-f221-5faf-8ee3-95556830b1f1",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        7680,
+        400
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {
+          "responseCode": "={{ $json.status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Game Show Letters Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Request": {
+      "main": [
+        [
+          {
+            "node": "Request OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request OK?": {
+      "main": [
+        [
+          {
+            "node": "Verify Only?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Only?": {
+      "main": [
+        [
+          {
+            "node": "Folders Ready",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Folder Hint?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Folder Hint?": {
+      "main": [
+        [
+          {
+            "node": "Get Hinted Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Folder Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Hinted Folder": {
+      "main": [
+        [
+          {
+            "node": "Check Hinted Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Hinted Folder": {
+      "main": [
+        [
+          {
+            "node": "More Folders?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Folder Step": {
+      "main": [
+        [
+          {
+            "node": "List Folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Folders": {
+      "main": [
+        [
+          {
+            "node": "Pick Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Folder": {
+      "main": [
+        [
+          {
+            "node": "Create Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Needed?": {
+      "main": [
+        [
+          {
+            "node": "Create Folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "More Folders?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Folder": {
+      "main": [
+        [
+          {
+            "node": "Folder Created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Folder Created": {
+      "main": [
+        [
+          {
+            "node": "More Folders?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "More Folders?": {
+      "main": [
+        [
+          {
+            "node": "Folder Step",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Folders Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Folders Ready": {
+      "main": [
+        [
+          {
+            "node": "Find Existing Letters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Existing Letters": {
+      "main": [
+        [
+          {
+            "node": "Plan Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan Rows": {
+      "main": [
+        [
+          {
+            "node": "Copies Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copies Needed?": {
+      "main": [
+        [
+          {
+            "node": "Fan Out Copies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Replace Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fan Out Copies": {
+      "main": [
+        [
+          {
+            "node": "Copy Master",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Master": {
+      "main": [
+        [
+          {
+            "node": "Collect Copies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Copies": {
+      "main": [
+        [
+          {
+            "node": "Replace Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Step": {
+      "main": [
+        [
+          {
+            "node": "Replaces Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replaces Needed?": {
+      "main": [
+        [
+          {
+            "node": "Fan Out Replaces",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fan Out Replaces": {
+      "main": [
+        [
+          {
+            "node": "Fill In Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fill In Name": {
+      "main": [
+        [
+          {
+            "node": "Collect Replaces",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Replaces": {
+      "main": [
+        [
+          {
+            "node": "Retry Replaces?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Replaces?": {
+      "main": [
+        [
+          {
+            "node": "Wait Before Retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Move Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Before Retry": {
+      "main": [
+        [
+          {
+            "node": "Replace Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move Step": {
+      "main": [
+        [
+          {
+            "node": "Moves Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Moves Needed?": {
+      "main": [
+        [
+          {
+            "node": "Fan Out Moves",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fan Out Moves": {
+      "main": [
+        [
+          {
+            "node": "Move To Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move To Folder": {
+      "main": [
+        [
+          {
+            "node": "Collect Moves",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Moves": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionTimeout": 180,
+    "timezone": "America/New_York",
+    "executionOrder": "v1"
+  }
+}
