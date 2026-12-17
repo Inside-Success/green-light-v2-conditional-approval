@@ -1061,6 +1061,51 @@ textarea:focus {
   margin-top: 16px;
 }
 
+.gs-made-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.gs-made-head .field-label {
+  margin: 0;
+}
+
+.gs-small-action {
+  font-size: 13px;
+  min-height: 34px;
+  padding: 0 12px;
+}
+
+.gs-made-note {
+  margin: 6px 0 8px;
+}
+
+.gs-links {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.gs-remove {
+  background: none;
+  border: 0;
+  color: rgba(243, 240, 232, 0.6);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 0 6px;
+  text-decoration: underline;
+}
+
+.gs-remove:hover,
+.gs-remove:focus-visible {
+  color: #efd65a;
+}
+
 .gs-made-row {
   align-items: center;
   border-top: 1px solid rgba(255, 255, 255, 0.07);

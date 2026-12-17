@@ -172,6 +172,19 @@ export default function GameShowPanel({ editorName, onBusyChange }) {
   // ================================ one letter ================================
 
   const typedName = cleanCastName(castName);
+  // The list of made letters is a shortcut kept in this browser tab only. Removing rows never touches Google Drive.
+  const saveMadeList = (next) => {
+    writeStored(window.sessionStorage, MADE_STORAGE_KEY, next.length ? next : null);
+    return next;
+  };
+  const handleRemoveMade = (docUrl) => setMadeList((current) => saveMadeList(current.filter((entry) => entry.doc_url !== docUrl)));
+  const handleClearMadeList = () => {
+    const ok = window.confirm(
+      `Clear the list of ${plural(madeList.length, "letter")} from this screen? Nothing is deleted: the letters stay in Google Drive.`,
+    );
+    if (ok) setMadeList(() => saveMadeList([]));
+  };
+
   const typedNameProblem = typedName ? nameProblem(typedName) : "";
 
   const handleCreateSingle = async () => {
@@ -508,26 +521,51 @@ export default function GameShowPanel({ editorName, onBusyChange }) {
 
           {madeList.length > 0 && (
             <div className="gs-made-list">
-              <p className="field-label">Letters made in this session</p>
-              {madeList.map((entry) => (
-                <div className="gs-made-row" key={entry.doc_url}>
-                  <div>
-                    <strong>{entry.title || `Game Show ${PACKAGE_LABEL[entry.package]} x ${entry.cast_name}`}</strong>
-                    <span>
-                      {formatTime(entry.at)}
-                      {entry.folder_path && entry.folder_path.length ? ` · Folder: ${entry.folder_path.join(" / ")}` : ""}
-                    </span>
+              <div className="gs-made-head">
+                <p className="field-label">Letters made in this session</p>
+                <button className="secondary-action gs-small-action" type="button" onClick={handleClearMadeList}>
+                  Clear list
+                </button>
+              </div>
+              <p className="gs-help gs-made-note">
+                This list is only a shortcut on this screen. Removing a letter from it, or clearing it, does not delete anything: every
+                letter stays in Google Drive.
+              </p>
+              {madeList.map((entry) => {
+                const entryTitle = entry.title || `Game Show ${PACKAGE_LABEL[entry.package]} x ${entry.cast_name}`;
+                return (
+                  <div className="gs-made-row" key={entry.doc_url}>
+                    <div>
+                      <strong>{entryTitle}</strong>
+                      <span>
+                        {formatTime(entry.at)}
+                        {entry.folder_path && entry.folder_path.length ? ` · Folder: ${entry.folder_path.join(" / ")}` : ""}
+                      </span>
+                    </div>
+                    <div className="gs-links">
+                      <a className="doc-link" href={entry.doc_url} target="_blank" rel="noreferrer">
+                        Open Doc
+                      </a>
+                      <a className="doc-link" href={entry.pdf_url} target="_blank" rel="noreferrer">
+                        PDF
+                      </a>
+                      {entry.folder_url && (
+                        <a className="doc-link" href={entry.folder_url} target="_blank" rel="noreferrer">
+                          Open folder
+                        </a>
+                      )}
+                      <button
+                        className="gs-remove"
+                        type="button"
+                        onClick={() => handleRemoveMade(entry.doc_url)}
+                        aria-label={`Remove ${entryTitle} from this list`}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
-                  <div className="gs-links">
-                    <a className="doc-link" href={entry.doc_url} target="_blank" rel="noreferrer">
-                      Open Doc
-                    </a>
-                    <a className="doc-link" href={entry.pdf_url} target="_blank" rel="noreferrer">
-                      PDF
-                    </a>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
