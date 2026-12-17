@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { validateClientPayload } from "./validation.js";
+import GameShowPanel from "./GameShow.jsx";
 
 const V2_WEBHOOK_URL =
   import.meta.env.VITE_V2_N8N_WEBHOOK_URL ||
@@ -83,7 +84,10 @@ const SHOW_TYPE_LABELS = {
   reality: "Reality Show",
   mansion: "Mansion of Money",
   island: "Entrepreneurs Island",
+  gameshow: "Game Show",
 };
+// Game show letters are a fixed template made by their own workflow: no transcript, no AI, no draft.
+const GAME_SHOW_TYPE = "gameshow";
 const SHOW_TYPES_WITHOUT_DEADLINE = ["nlceo", "mansion", "island"];
 const MANSION_PATTERN = /\bmansion\s+of\s+money\b/i;
 const ISLAND_PATTERN = /\bentrepreneur(?:'|’)?s?\s+island\b/i;
@@ -238,6 +242,8 @@ export default function App() {
   const [error, setError] = useState("");
   const [generationStatus, setGenerationStatus] = useState("");
   const [saveNotice, setSaveNotice] = useState(null);
+  const [gameShowBusy, setGameShowBusy] = useState(false);
+  const isGameShow = showType === GAME_SHOW_TYPE;
 
   const clientValidation = useMemo(
     () =>
@@ -503,6 +509,8 @@ export default function App() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    // Game show letters have their own buttons; pressing Enter there must never start an AI letter.
+    if (isGameShow) return;
     setDrafts([]);
     setActiveDraftIndex(0);
     setError("");
@@ -774,7 +782,7 @@ export default function App() {
               id="editor-select"
               value={selectedEditorName}
               onChange={handleEditorChange}
-              disabled={isGenerating || isSaving || isRefining}
+              disabled={isGenerating || isSaving || isRefining || gameShowBusy}
             >
               {EDITOR_OPTIONS.map((name) => (
                 <option key={name} value={name}>
@@ -787,7 +795,7 @@ export default function App() {
             className="secondary-action top-start-button"
             type="button"
             onClick={handleStartNew}
-            disabled={isGenerating || isSaving || isRefining}
+            disabled={isGenerating || isSaving || isRefining || gameShowBusy}
           >
             Start New
           </button>
@@ -844,7 +852,7 @@ export default function App() {
       )}
 
       <form className="generator-grid" onSubmit={handleSubmit}>
-        {showOutputPanel && <section className="panel output-panel">
+        {showOutputPanel && !isGameShow && <section className="panel output-panel">
           <div className="output-header">
             <div>
               <h2>Review Letter</h2>
@@ -962,10 +970,10 @@ export default function App() {
           )}
         </section>}
 
-        <section className={`panel input-panel ${showOutputPanel ? "input-panel-compact" : ""}`}>
+        <section className={`panel input-panel ${showOutputPanel && !isGameShow ? "input-panel-compact" : ""}`}>
           <div className="section-header">
             <div>
-              <h2>{showOutputPanel ? "Regenerate" : "Generate Letter"}</h2>
+              <h2>{isGameShow ? "Game Show Letter" : showOutputPanel ? "Regenerate" : "Generate Letter"}</h2>
             </div>
           </div>
 
@@ -974,13 +982,14 @@ export default function App() {
               <label className="field-label" htmlFor="show-type">
                 Show variant
               </label>
-              <div className="segmented-control five" id="show-type">
-                {["normal", "nlceo", "reality", "mansion", "island"].map((value) => (
+              <div className="segmented-control six" id="show-type">
+                {["normal", "nlceo", "reality", "mansion", "island", GAME_SHOW_TYPE].map((value) => (
                   <button
                     key={value}
                     type="button"
                     className={showType === value ? "selected" : ""}
                     onClick={() => setShowType(value)}
+                    disabled={gameShowBusy}
                   >
                     {SHOW_TYPE_LABELS[value]}
                   </button>
@@ -988,7 +997,7 @@ export default function App() {
               </div>
             </div>
 
-            <div>
+            {!isGameShow && <div>
               <label className="field-label" htmlFor="client-name">
                 Client name <span className="optional-label">optional</span>
               </label>
@@ -999,10 +1008,15 @@ export default function App() {
                 placeholder="AI detects it if blank"
                 disabled={multiClientEnabled}
               />
-            </div>
+            </div>}
 
           </div>
 
+          {isGameShow && (
+            <GameShowPanel editorName={selectedEditorName} onBusyChange={setGameShowBusy} />
+          )}
+
+          {!isGameShow && <>
           <div className="multi-client-box">
             <div className="toggle-row">
               <div>
@@ -1124,6 +1138,7 @@ export default function App() {
               ))}
             </div>
           )}
+          </>}
         </section>
       </form>
     </main>
