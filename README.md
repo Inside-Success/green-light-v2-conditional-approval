@@ -15,6 +15,7 @@ Separate content-first dashboard for the V2 Inside Success TV Conditional Castin
 The sixth show variant, Game Show, makes the Standard and VIP game show letters. They are a fixed template: no AI and no transcript, only the cast name and the type.
 
 - One letter, or many from a CSV or Excel file with two columns (Cast Name, Type), made 20 at a time.
+- The media pack link in these letters opens a PDF in Google Drive (owned by Syed, view-only for anyone with the link), not a file on this site.
 - It calls a separate n8n workflow (`VITE_GAME_SHOW_N8N_WEBHOOK_URL`, default `https://insidesuccess.app.n8n.cloud/webhook/green-light-game-show-letters`), which copies a private master Google Doc. The V2 letter workflow is not involved.
 - Code: `src/GameShow.jsx`, `src/gameShowRules.js`, `src/gameShowApi.js`, tests in `tests/`. Details: `n8n/WORKFLOW_CHANGELOG.md`, entry of 2026-12-18.
 

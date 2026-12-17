@@ -1,5 +1,30 @@
 # V2 Workflow Changelog
 
+## 2026-12-18 - Game show letters: media pack link moved to Google Drive
+
+Reason: Adedokun noticed (Slack, 2026-12-18) that the media pack link in the letter shows the generator's own address (`green-light-v2-conditional-approval.vercel.app/workflow-assets/gameshow/...`). Anyone who removes the end of that link lands on the editors' dashboard, which has no login. Syed's decision: put the media packs in Google Drive, owned by him, viewable by anyone with the link and editable only by him. Boris also asked for the media pack to be a PDF.
+
+What changed:
+
+- New folder in Syed's Drive, outside the letters folder: `Game Show media packs - PUBLIC VIEW ONLY (linked from letters: never move, rename or delete)` (`1h0jm1b6d7m9nOtchcK7xtd7Cc6vcKHUy`). It holds copies of Boris's two PDFs, byte-identical to his files (checked by hash): Standard `1BR-j-5omGwf7Ap4hwd-9FQy5o_pSEtzu`, VIP `1a5nKdikt6uERgu5Jw-5ciG0ER01gH2dQ`. Sharing on each file: anyone with the link can view, owner Syed. They are our own copies, so a change to Boris's files does not affect them.
+- In the two private master docs, the link on "View the Inside Success Media Pack" now points to `https://drive.google.com/file/d/<id>/view`. Only the link address was changed: the update sent every other style value back unchanged, was first run on a trial copy of each master, and the document body before and after is identical apart from the address.
+- No workflow, dashboard or rep page change: the link lives only in the masters. The letter workflow and the game show workflow are unchanged.
+
+Checks:
+
+- One Standard and one VIP test letter made on the live workflow: 6 pages, name once, no layout difference against the reference, the Drive link on page 6, the generator address nowhere in the PDF. Pages 2 to 6 are pixel-identical to the letters made before the change; page 1 differs only where the name is.
+- Both Drive links open without a Google sign-in (also at phone width) and show the right media pack. The other link in the letter (the episode on insidesuccess.tv) opens.
+- The masters are still owner-only. The test letters and trial copies were binned, and the temporary helper workflow used for the edit was deleted.
+
+Still on the old address (not changed here):
+
+- Letters made before this change, including every Mansion of Money and Entrepreneurs Island letter since 2026-11-06, keep the old link. A link inside a sent letter cannot be changed, so the pictures under `public/workflow-assets/` must stay where they are.
+- New Mansion and Island letters still get the old link, because theirs is set in `Prepare V2 Google Doc Body` in the letter workflow. Moving it is a change to the live workflow and is planned as its own step.
+- The editors' dashboard still has no login (Syed's decision for now). When a login is added it must leave `/workflow-assets/` open, or the links in letters already sent stop working.
+- The two hosted game show pictures (`public/workflow-assets/gameshow/`) are no longer linked from new letters. They stay, because the sample letters made on 2026-12-17 link to them.
+
+Rollback: put the old address back on the link in the two masters (one value each).
+
 ## 2026-12-18 - Game show letters (Standard and VIP): new, separate workflow
 
 Source: Slack group DM of 2026-12-17 (Adedokun, Boris, Luke, Syed). Adedokun asked for the game show acceptance letter in the generator, in two versions, Standard and VIP: a fixed template where only the name changes. The design docs she shared: Standard `1hwJpn5G-X-J4HhFChs3ldBEhDp7bXZqVIhoO32_ILc8`, VIP `1kZIoe1S970cnIUWjyyqqAUPKTdh7B7ZR7Mvpzh9Hq_Y`.
