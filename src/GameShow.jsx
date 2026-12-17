@@ -562,7 +562,8 @@ export default function GameShowPanel({ editorName, onBusyChange }) {
         <div className="gs-section">
           <p className="gs-step">Step 2 of 3: check the list</p>
           <p className="gs-help">
-            <strong>{draft.fileName}</strong>: {plural(draftCounts.total, "letter")} ({draftCounts.standard} Standard, {draftCounts.vip} VIP).
+            <strong>{draft.fileName}</strong>: {plural(draftCounts.total, "letter")} ({draftCounts.standard} Standard, {draftCounts.vip} VIP
+            {draftCounts.total - draftCounts.standard - draftCounts.vip > 0 ? `, ${draftCounts.total - draftCounts.standard - draftCounts.vip} with no type yet` : ""}).
             You can correct a name or a type here, or remove a row. Nothing is made until you press the button below.
           </p>
 
