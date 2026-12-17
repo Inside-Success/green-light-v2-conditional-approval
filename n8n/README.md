@@ -38,6 +38,16 @@ Green Light - Morgan Patel x Next Level CEO
 https://docs.google.com/document/d/1ledo0ZPVBJSWRxLbxT0DiQ81F37GdTrkPRSNb0F94ss/edit
 ```
 
+Game show letters (since 2026-12-18) do **not** use this workflow. They are a fixed template with no AI, made by a separate workflow:
+
+```text
+Green Light - Game Show Letters
+ID: iYDGZ1cmCnEi8K5p
+https://insidesuccess.app.n8n.cloud/webhook/green-light-game-show-letters
+```
+
+It copies a private master Google Doc (Standard or VIP), fills in the name and moves the copy to the editor's or rep's folder. Code: `n8n/game-show/nodes/`; export: `n8n/game-show/workflow.json`; one-line name limit: `n8n/game-show/name-widths.json`. Full description, limits, tests and how to swap in a new master: `WORKFLOW_CHANGELOG.md`, entry of 2026-12-18.
+
 Show variants (`show_type` sent by the dashboard):
 
 - `normal` - Rudy Conditional Casting Approval letter with the Hollywood Story Formula, deadline box, and the default customer journey page.

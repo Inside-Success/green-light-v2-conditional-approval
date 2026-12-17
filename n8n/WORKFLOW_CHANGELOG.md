@@ -1,5 +1,83 @@
 # V2 Workflow Changelog
 
+## 2026-12-18 - Game show letters (Standard and VIP): new, separate workflow
+
+Source: Slack group DM of 2026-12-17 (Adedokun, Boris, Luke, Syed). Adedokun asked for the game show acceptance letter in the generator, in two versions, Standard and VIP: a fixed template where only the name changes. The design docs she shared: Standard `1hwJpn5G-X-J4HhFChs3ldBEhDp7bXZqVIhoO32_ILc8`, VIP `1kZIoe1S970cnIUWjyyqqAUPKTdh7B7ZR7Mvpzh9Hq_Y`.
+
+The letter workflow `TfpAYWYtDpOLWo2M` was **not changed** (still 50 nodes, `updatedAt` 2026-12-15T15:12:54Z). Everything here is additive.
+
+### How it works
+
+- No AI and no transcript. A new workflow, **"Green Light - Game Show Letters"** (`iYDGZ1cmCnEi8K5p`, 35 nodes, webhook path `green-light-game-show-letters`), copies a master Google Doc, replaces `[Cast Name]` with the name, and moves the copy into the right folder. Google makes the copy on its own side, so no pictures or document contents pass through n8n: only names and document IDs do.
+- It is a separate workflow on purpose: if it ever fails or is switched off, the AI letters are not affected, and the other way round.
+- **Our own master copies.** The letters are copied from two docs in a private folder in Syed's Drive (`1PEdrhSZhlROLaryI20P1eLwv1NPO14-G`, owner only, not link-shared): `MASTER - Game Show Standard letter` (`1SMaXxFpoSollXeX_Zxzsuk1DRe2bwRReN68cAoRYSxM`) and `MASTER - Game Show VIP letter` (`1FAGRIOegQv4G5gVAyDYdzNBO8GS1a_pUMIvtQroYgz4`). The shared design docs are never read at run time, so an edit to them cannot change a letter. The same folder holds an untouched snapshot of each doc as received on 2026-12-17, and the private staging folder (`1gzwAx4jrm0sGf9pxbHf6WHUF8l6phb7Y`) where a letter is built before it is moved out. Files made through the API in this Workspace get an automatic "anyone at Inside Success can view" permission; it was removed from the folder, the masters, the snapshots and the staging folder, and checked again on 2026-12-18.
+- **Four corrections on our masters** (Syed's decision of 2026-12-17, not waiting for Boris; everything else is the doc as received):
+  1. Page 2: "participants may be challenged to, cast members may be challenged to:" now reads "cast members may be challenged to:".
+  2. Page 5: "Your Game Show:" is a bold label on its own line, like the two labels after it.
+  3. Page 6: "TO HELP YOU PREPARE FOR YOUR GAME SHOW EXPERIENCE" uses the heading style of the other section titles.
+  4. Page 4: "Depending on the production, this may include assets such as:" sits above the picture. In the VIP letter the picture is 4.4% smaller so the line and the picture stay on the same page. Both letters are 6 pages, as received.
+- **Media packs hosted by us:** `public/workflow-assets/gameshow/media-kit-standard-2026-12.jpg` and `media-kit-vip-2026-12.jpg` (commit `3351685`). The link in each master points to our hosted picture, so anyone with the link can open it and only we can change or remove it.
+- **Titles:** `Game Show Standard x Name` / `Game Show VIP x Name`.
+- **Folders:** editors, one letter: `<editor> / Game Show`. Editors, a list: `<editor> / Game Show / <date and time> ET` (one subfolder per list, so 100 letters do not bury the daily letters). Reps: the rep's own folder under "Reps", the same one their other letters go to. Letters inherit the folder's sharing, so they open and download as PDF without a Google sign-in, like every other letter.
+
+### Request and limits
+
+`POST` `{action: "create" | "verify", folder_group: "editors" | "reps", mode: "single" | "batch", editor_name, batch_id, batch_started_at, folder_id?, rows: [{row_id, cast_name, package: "standard" | "vip"}]}`. Node code: `n8n/game-show/nodes/`; export of the live workflow: `n8n/game-show/workflow.json` (checked identical to the live nodes and connections on 2026-12-18).
+
+- **20 letters per request**, checked in the workflow as well as in the dashboard (Syed's number). A list with more rows is made 20 at a time; the dashboard says so before anything is made, shows which group is next, and starts each group on a click, at least 25 seconds after the previous one started.
+- **Name rules:** not empty, at most 60 characters, and it must fit on one line after "Cast Name:" (at most 26.5 em by the measured character widths in `n8n/game-show/name-widths.json`; the line holds 27.39 em). Reason: in testing, a 60-character name of wide letters wrapped onto three lines and pushed every page down. Such a name is refused with a plain message and nothing is made. The dashboard applies the same rule before sending (`src/gameShowRules.js`; a test runs both on the same names).
+- **Never two letters for one request.** Every letter is tagged with its list id and row (`appProperties`), and the workflow looks for an existing tagged letter before it copies. Sending the same request again returns the first letter (`already_made`). This is what makes a retry safe.
+- **A letter is only moved out when it is complete.** It is built in the private staging folder; if the name could not be filled in, it stays there and the row is reported as failed. A half-made letter never reaches an editor's or rep's folder.
+- **Google rate limits:** the fill-in step is retried inside the same run, up to 4 attempts 20 seconds apart. Failed rows come back with `retry: true` and can be sent again on their own.
+- **Errors answer with JSON and status 500** (not 502: n8n Cloud's front replaces a 502 body with its own HTML page).
+- **n8n load:** a group of 20 is one execution of about 20 to 25 seconds, plus one short read-only `verify` execution at the end of a list. No AI step. The workflow stops itself after 180 seconds.
+
+### Editors' dashboard
+
+A sixth show variant, **Game Show** (`src/GameShow.jsx`, `src/gameShowRules.js`, `src/gameShowApi.js`), with two modes:
+
+- **One letter:** cast name and type (neither type is pre-selected).
+- **Many letters:** upload a CSV or Excel (.xlsx) file with two columns, Cast Name and Type. The file is read in the browser (`read-excel-file`, loaded only when needed; the common `xlsx` package on npm has known security holes and was not used). The list is shown for checking first: problems are marked per row (missing or unknown type, empty or too-long name, the same name and type twice), a row can be corrected or removed on screen, and nothing is made until the button is pressed. After the last group a final check asks the workflow to confirm every letter is in the folder with the right name and type, and the list can be downloaded as a CSV with the Doc and PDF links.
+- **If an answer is lost** the dashboard never sends the same rows again while the first request may still be running. It asks the workflow what exists (`verify`, read only) every 15 seconds and only sends the rows again after 190 seconds. A list in progress is kept in the browser, so a closed tab or a refresh continues where it stopped.
+- While a list is running, the editor and show variant cannot be changed. The five existing variants show exactly the fields they did before.
+
+### Rep page (Magic Mike)
+
+`Inside-Success/sales-performance-dashboard` pull request #582, live 2026-12-17T19:45Z: a sixth choice "Game Show" on `/green-light` with the prospect's name and the type; one letter at a time, no batch. Details in that repo's `docs-green-light-letters.md`.
+
+### Tests
+
+Workflow, on a private copy with its own unguessable webhook path (deleted afterwards):
+
+- 40 letters compared with the masters page by page: 39 identical apart from the name; the one failure was the wide 60-character name, which led to the one-line rule. After the rule: names at 26.25 and 26.49 em stay on one line with no layout change; 27 "W" is refused.
+- Forced failures, one at a time: Google busy once (both rows still made), busy on every attempt (row failed with `retry: true`, then made on a second request while the other row came back `already_made`), the copy failing, a master without the placeholder (failed, `retry: false`, the document stays private in staging), the move failing (stays in staging, finished on a second request), the folder lookup failing (JSON 500, nothing made), bad requests (400), two lists of 20 at the same moment for two editors (20 and 20, no mix-up).
+- 100 letters in 5 groups with no pause between them: all 100 made in 108 seconds, the final check found 100 of 100, none missing or duplicated; two groups needed fill-in retries and their 40 PDFs had no problems.
+
+Dashboard: 21 automated tests (`npm test`): the rules with the real workflow code and width table on the same names, and the request logic with a simulated workflow and clock (lost answer, no second request before 190 seconds, a closed tab, the workflow switched off, a crash, the final check). File reading was tried with Excel with headings, a messy Excel (title row, extra columns, blank rows, bad and missing types), a Windows semicolon CSV with accents, a UTF-8 CSV with quoted commas, no headings, 45 rows, an empty file and a one-column file.
+
+On the branch preview: one letter, the messy Excel corrected on screen (5 letters), and a 45-row list in three groups with a page reload after group 1 and a dropped connection simulated in group 2 (one request, one read-only check, no second request). All 53 letters were then checked independently against the masters: 0 problems.
+
+On production, 2026-12-17/18, editor "Syed", "ZZ TEST" names:
+
+- Editors' dashboard: one Standard letter, a list of 3, and a list of 45 in three groups. All made and confirmed by the final check; 45 different documents for 45 rows.
+- Rep page: a VIP and a Standard letter in the rep's existing folder; the same name and type again, and again after a refresh, returned the same document; a too-wide name was refused with the reason and nothing was made; the trace log shows each of them.
+- Load: while groups 1 and 2 of the 45-row list were being made, a Mansion of Money letter was generated from a pasted transcript on the rep page and then saved as the final letter. Both finished normally; the Mansion letter has its 8 pages, the right name and the current media pack link.
+- Every production test letter was checked independently against the masters (pages, name once, no placeholder left, layout, media pack link, type tag): see the result line at the end of this entry.
+- Runs: all 22 executions of the game show workflow succeeded; the last 100 letter workflow executions all succeeded, and that workflow is unchanged (50 nodes, `updatedAt` 2026-12-15T15:12:54Z).
+
+All test letters and folders were moved to the bin, and the private test copy of the workflow and the helper workflow used for the build were deleted. The rep page's trace log keeps its rows for the "ZZ TEST" letters (it has no delete, by design).
+
+### Open
+
+- Boris wrote in the thread on 2026-12-18 (00:45 PKT) that he is redoing the two docs and will send them again once approved. When they arrive: compare with our masters, make a new private master from his version, change the two master IDs in `Plan Rows`, and run the page-by-page comparison again. If the name line moves or changes font, re-measure the one-line limit.
+- The yellow banner "THIS CONDITIONAL APPROVAL ENDS AT 11.59PM ON SUNDAY" is on the letter as received and was left as it is.
+
+### Switching it off / rollback
+
+Deactivate workflow `iYDGZ1cmCnEi8K5p`: both pages then say game show letters are switched off and make nothing; every other letter keeps working. To remove the feature from the pages, revert the dashboard commits (`d396209`, `e7e0979`) and pull request #582. Nothing in the letter workflow needs to be undone.
+
+Result of the independent check of the production test letters (2026-12-17, before they were binned): list of 45, 45 checked, 0 problems; list of 3, 3 checked, 0 problems; single letters in `Syed / Game Show`, 4 checked, 0 problems; the two rep page letters, 0 problems. After the cleanup a read-only `verify` request to the live workflow answered in under a second, and no document named "ZZ TEST" is left outside the bin.
+
 ## 2026-12-15 - Mansion of Money and Entrepreneurs Island letters: December 2026 picture update
 
 Source: Boris Edrovski in Slack (2026-12-15, green light channel), updated design docs for the two shows: Island `12TgstBKhHdjPEPZ3i2dhwaoTMfI_AERYTZhiXGVpTGA`, Mansion `1w7HSMsVKYPPI2sTtHFsF0ikeONnAWrx6dIbHvZ8JNeg` (both last edited 2026-12-15 14:01 UTC). Boris confirmed in the thread that the update is for Island and Mansion only. Syed's instruction: copy the docs exactly, change nothing else, leave letters that were already sent alone.

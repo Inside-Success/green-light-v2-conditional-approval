@@ -10,12 +10,21 @@ Separate content-first dashboard for the V2 Inside Success TV Conditional Castin
 - Generated documents are named with `V2`.
 - The V2 workflow uses Rudy's Conditional Casting Approval template and Rudy Framework Brief for content slot filling.
 
+## Game show letters
+
+The sixth show variant, Game Show, makes the Standard and VIP game show letters. They are a fixed template: no AI and no transcript, only the cast name and the type.
+
+- One letter, or many from a CSV or Excel file with two columns (Cast Name, Type), made 20 at a time.
+- It calls a separate n8n workflow (`VITE_GAME_SHOW_N8N_WEBHOOK_URL`, default `https://insidesuccess.app.n8n.cloud/webhook/green-light-game-show-letters`), which copies a private master Google Doc. The V2 letter workflow is not involved.
+- Code: `src/GameShow.jsx`, `src/gameShowRules.js`, `src/gameShowApi.js`, tests in `tests/`. Details: `n8n/WORKFLOW_CHANGELOG.md`, entry of 2026-12-18.
+
 ## Local Commands
 
 ```bash
 npm install
 npm run build
 npm run lint
+npm test
 ```
 
 Do not use a local dev server for this project unless explicitly approved.
